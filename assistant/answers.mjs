@@ -23,6 +23,7 @@ export function answerQuestion(message) {
   const city = cities.find(x => q.includes(x.title.replace(', GA','').toLowerCase()));
   if (city) return result(city.title + ': ' + city.text + '\nZach confirms availability and project fit after review.', '', '/service-areas');
   if (/service area|where|serve|county|counties|north georgia/.test(q)) return result('Landco’s website lists ' + cities.map(x => x.title.replace(', GA','')).join(', ') + '. County coverage includes Athens-Clarke, Oconee, Gwinnett, Barrow, Walton, Jackson and Rockdale. Availability depends on scope, access and mobilization.', '', '/service-areas');
+  if (/^(?:drainage|french drains?)\s*[?.!]*$/.test(q.trim())) return result('Landco handles French drains, surface drains, downspout tie-ins, dry creek beds and drainage correction. Standing surface water and subsurface water may need different approaches; Zach reviews elevations, water paths and the outlet before recommending a solution. What is happening on your property?', /french/.test(q) ? 'French Drain' : 'Drainage Correction');
   const found = websiteAnswer(message);
   if (found) return found;
   if (/french|drain|water|flood|downspout|catch basin|creek|washout/.test(q)) return result('Landco handles French drains, surface drains, downspout tie-ins, dry creek beds and drainage correction. Standing surface water and subsurface water may need different approaches; Zach reviews elevations, water paths and the outlet before recommending a solution. What is happening on your property?', /french/.test(q) ? 'French Drain' : 'Drainage Correction');
@@ -35,3 +36,4 @@ export function answerQuestion(message) {
   if (/photo|picture/.test(q)) return result('If you have photos, you can add up to three in the quote form. Large photos are prepared automatically before sending. Upload only photos you have authority to share, and leave out sensitive information.');
   return result('I couldn’t find a clear answer to that in Landco’s website information. Try naming the service or asking about clearing, grading, drainage, gravel access, civil sitework, service areas, project photos or quote requests. Zach can confirm anything not listed: call 912-254-1918.');
 }
+
