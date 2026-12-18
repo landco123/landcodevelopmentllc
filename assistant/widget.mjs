@@ -1,5 +1,5 @@
 import { answerQuestion, siteVisitNotice } from './answers.mjs';
-import { intakeSteps, validateIntake } from './intake.mjs';
+import { intakeSteps, validateIntake, projectDescription } from './intake.mjs';
 
 function track(event) { if (typeof window.gtag === 'function') window.gtag('event', event, { event_category: 'assistant' }); }
 const skip = /\/(thank-you|privacy-policy|terms|404)(\.html)?\/?$/.test(location.pathname);
@@ -45,7 +45,7 @@ function init() {
   function promptStep() {
     const step = intakeSteps[stepIndex];
     progress.hidden = false; progress.textContent = `Your project request · ${stepIndex + 1} of ${intakeSteps.length}`;
-    input.type = step.type; input.autocomplete = step.autocomplete; input.maxLength = step.max;
+    input.type = step.type; input.autocomplete = step.autocomplete; input.maxLength = step.max; input.required = !step.optional;
     input.setAttribute('aria-label', step.placeholder); input.placeholder = step.placeholder; input.value = request[step.key] || '';
     useNotes.hidden = step.key !== 'details' || !previousNotes;
     add(step.question); input.focus({preventScroll:true});
@@ -59,14 +59,15 @@ function init() {
     track('assistant_quote_handoff');
     request.service = service || request.service || 'Other';
     previousNotes = request.notes || messages.join('\n').slice(0,1000);
+    request.notes = previousNotes;
     stepIndex = 0; review.hidden = true; log.hidden = false; questionForm.hidden = false; root.querySelector('.lc-choices').hidden = true;
     quote.hidden = false; quote.textContent = 'Cancel request'; send.textContent = 'Next'; promptStep();
   }
   function showReview() {
     stepIndex = -2; questionForm.hidden = true; useNotes.hidden = true; log.hidden = true; review.hidden = false; progress.hidden = false; progress.textContent = 'Review your request · Direct to Landco'; quote.hidden = true;
     const summary = root.querySelector('.lc-summary'); summary.replaceChildren();
-    for (const [key,label] of [['name','Name'],['phone','Phone'],['email','Email'],['location','Project location'],['details','Work requested']]) {
-      const term = document.createElement('dt'), value = document.createElement('dd'); term.textContent = label; value.textContent = request[key] || ''; summary.append(term,value);
+    for (const [key,label] of [['name','Name'],['phone','Phone'],['email','Follow-up email'],['location','Project location'],['details','Work requested']]) {
+      const term = document.createElement('dt'), value = document.createElement('dd'); term.textContent = label; value.textContent = key === 'details' ? projectDescription(request) : (request[key] || ''); summary.append(term,value);
     }
     review.querySelectorAll('input[type="checkbox"]').forEach(box => { box.checked = false; });
     panel.hidden = false; launch.setAttribute('aria-expanded','true'); review.querySelector('input').focus({preventScroll:true});
@@ -77,7 +78,7 @@ function init() {
     else { try { sessionStorage.setItem('landco_assistant_draft', JSON.stringify({...request,review:false})); } catch { add('Please call Zach at 912-254-1918 or use the homepage form to send your request.'); return; } location.assign('/#quote-form'); }
   }
   async function ask(value) {
-    const message = value.trim().slice(0, 1000); if (!message || pending) return;
+    const message = value.trim().slice(0, 1000); if (pending) return;
     if (stepIndex >= 0) {
       const step = intakeSteps[stepIndex], error = validateIntake(step.key,message);
       if (error) { add(error); input.focus({preventScroll:true}); return; }
@@ -86,6 +87,7 @@ function init() {
       else promptStep();
       return;
     }
+    if (!message) return;
     pending = true; send.disabled = true; input.value = ''; root.querySelector('.lc-choices').hidden = true; add(message, true); messages.push(message); messages = messages.slice(-12);
     let answer = answerQuestion(message);
     if (answer.service) service = answer.service;
@@ -95,7 +97,7 @@ function init() {
   root.querySelectorAll('.lc-choices button').forEach(b => b.addEventListener('click', () => ask(b.textContent)));
   root.querySelector('.lc-actions a').addEventListener('click', () => track('assistant_call'));
   quote.addEventListener('click', () => {
-    if (stepIndex >= 0) { stepIndex = -1; progress.hidden = true; useNotes.hidden = true; quote.textContent = 'Start my request'; send.textContent = 'Send'; input.type = 'text'; input.autocomplete = 'off'; input.setAttribute('aria-label','Your service question'); input.placeholder = 'How can Landco help?'; input.value = ''; input.maxLength = 1000; add('You can keep asking service questions. Your request has not been sent.'); }
+    if (stepIndex >= 0) { stepIndex = -1; progress.hidden = true; useNotes.hidden = true; quote.textContent = 'Start my request'; send.textContent = 'Send'; input.type = 'text'; input.required = true; input.autocomplete = 'off'; input.setAttribute('aria-label','Your service question'); input.placeholder = 'How can Landco help?'; input.value = ''; input.maxLength = 1000; add('You can keep asking service questions. Your request has not been sent.'); }
     else beginRequest();
   });
   useNotes.addEventListener('click', () => ask(previousNotes));
@@ -118,6 +120,7 @@ function init() {
 function applyDraft(form, draft) {
   const field = form.querySelector('[name="description"]'), select = form.querySelector('[name="project_type"]');
   for (const name of ['name','phone','email','location']) { const target = form.querySelector(`[name="${name}"]`); if (target && typeof draft[name] === 'string') target.value = draft[name]; }
-  if (field && typeof draft.details === 'string' && draft.details) field.value = draft.details.slice(0, 6000);
+  if (field) field.value = projectDescription(draft);
   if (select && Array.from(select.options).some(o => o.value === draft.service)) select.value = draft.service;
 }
+
